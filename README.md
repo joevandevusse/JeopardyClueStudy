@@ -6,9 +6,9 @@ This folder is its own small git repo, holding this README and the plans in `doc
 
 | Repo | Stack | Role |
 |------|-------|------|
-| [`ClueStorer/`](ClueStorer) | Java 21, Python | Loads and scrapes clues into Postgres; maps categories to study topics |
-| [`ClueApi/`](ClueApi) | Java 21, Javalin | REST API over the database (port 7070) |
-| [`clue-study/`](clue-study) | React 19, TypeScript, Vite, D3 | Study UI: flashcards and the knowledge map |
+| [`ClueStorer/`](https://github.com/joevandevusse/ClueStorer) | Java 21, Python | Loads and scrapes clues into Postgres; maps categories to study topics |
+| [`ClueApi/`](https://github.com/joevandevusse/ClueAPI) | Java 21, Javalin | REST API over the database (port 7070) |
+| [`clue-study/`](https://github.com/joevandevusse/clue-study) | React 19, TypeScript, Vite, D3 | Study UI: flashcards and the knowledge map |
 
 ```
 jwolle1 TSV / J! Archive ──► ClueStorer ──► PostgreSQL ◄── ClueApi ◄── clue-study (browser)

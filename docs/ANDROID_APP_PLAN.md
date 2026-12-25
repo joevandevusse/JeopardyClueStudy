@@ -11,7 +11,7 @@ A native Android app for **playing clues and recording results**, usable fully *
 - Syncing results to ClueApi over home Wi-Fi
 
 ### Milestones
-- **v0: play offline, no sync.** Clue pack, topic picker, study mode, results saved on the phone. No backend changes needed.
+- **v0: play offline, no sync.** Clue pack, topic picker, study mode, results saved on the phone. No backend changes needed. It starts on a temporary clue pack with Tracking hidden, and switches to the real pack (from the desktop) before any results are recorded.
 - **v1: sync.** Backend changes in ClueApi, then results sync to Postgres over home Wi-Fi.
 
 v0 saves results in the same format v1 will sync. Nothing recorded in v0 is lost: the first sync in v1 uploads all of it.
@@ -25,13 +25,13 @@ v0 saves results in the same format v1 will sync. Nothing recorded in v0 is lost
 
 ## 1. Key decision: offline-first
 
-The phone can't rely on reaching ClueApi, which runs on the laptop at `localhost:7070`. So:
+The phone can't rely on reaching ClueApi, which runs on the desktop Mac at home (port 7070), where the real database lives. So:
 
 | Concern | Approach |
 |---------|----------|
 | Clues | Bundled in the app as a prebuilt SQLite database (a "clue pack"), opened by Room with `createFromAsset` |
 | Results | Written to a local Room table first, always |
-| Sync (v1) | When the phone is on home Wi-Fi and can reach ClueApi on the laptop, unsynced results are sent in batches; the server ignores duplicates |
+| Sync (v1) | When the phone is on home Wi-Fi and can reach ClueApi on the desktop, unsynced results are sent in batches; the server ignores duplicates |
 | Clue updates | Rebuild the clue pack and reinstall the app. A downloadable pack can come later. |
 
 Rejected alternative: **calling ClueApi live** (what the web app does). It's simpler, but it doesn't work without a connection, which rules out planes.
@@ -41,7 +41,7 @@ Rejected alternative: **calling ClueApi live** (what the web app does). It's sim
 ## 2. System overview
 
 ```
-            ClueStorer                         ClueApi (laptop)
+            ClueStorer                         ClueApi (desktop)
   Postgres ──► export_clue_pack ──► clues.db    ▲  POST /api/stats/batch
                                       │         │  (v1, home Wi-Fi only)
                                       ▼         │
@@ -81,31 +81,36 @@ Clue IDs are already stable. `TsvLoader` makes them with `UUID.nameUUIDFromBytes
 - `StatEntry`: add optional `clueId`, `jeopardyCategory`, `responseMs`, `clientUuid`, `source`, `recordedAt`.
 - **New `POST /api/stats/batch`**: takes `StatEntry[]` and inserts them with `ON CONFLICT (client_uuid) DO NOTHING`. It returns the list of accepted `clientUuid`s, and the phone marks only those as synced. It should accept `recordedAt` from the client, because results recorded on a plane are synced hours later.
 - `GET /api/health`: a cheap check the phone can call to see whether the server is reachable.
-- Bind to `0.0.0.0` (Javalin's default) so the phone can reach the laptop over home Wi-Fi.
+- Bind to `0.0.0.0` (Javalin's default) so the phone can reach the desktop over home Wi-Fi.
 - Tests: add H2 tests for the batch endpoint, covering a duplicate `clientUuid`, a mixed batch and a missing optional field.
 
-### 3c. Clue pack export (ClueStorer)
-Add a new script, `pipeline/export_clue_pack.py`, that writes `clues.db` (SQLite) with this schema:
+### 3c. Clue pack export (ClueStorer) ✅ written
+`pipeline/export_clue_pack.py` writes `clues.db` (SQLite), by default to `ClueStorer/build/clue-pack/clues.db`, which git ignores:
 
 ```sql
 CREATE TABLE clues (
-  id                TEXT PRIMARY KEY,
-  question          TEXT NOT NULL,
-  answer            TEXT NOT NULL,
-  category          TEXT NOT NULL,
-  canonical_topic   TEXT NOT NULL,
-  clue_value        TEXT,
-  round             TEXT,
-  game_date         TEXT
+  id              TEXT NOT NULL PRIMARY KEY,
+  question        TEXT NOT NULL,
+  answer          TEXT NOT NULL,
+  category        TEXT NOT NULL,
+  canonical_topic TEXT NOT NULL,
+  clue_value      TEXT,
+  round           TEXT,          -- 'J', 'DJ' or 'FJ', as stored in clues_java
+  game_date       TEXT
 );
 CREATE INDEX idx_clues_topic_date ON clues (canonical_topic, game_date);
-CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);  -- pack_version, built_at, from_date, row_count
+CREATE TABLE meta (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL);
+-- meta keys: pack_format, built_at, from_date, row_count, temporary
 ```
-- The data comes from `clues_java JOIN category_mappings`, the same query the API uses.
-- Option `--from-date` (default `2013-09-09`, Season 30+) controls how much goes in.
-- It writes the Room schema version into `meta`, so the app can reject a pack that doesn't match.
+- **Default mode:** `clues_java JOIN category_mappings`, the same join the API uses. Clues whose category has no mapping are left out, and the summary says how many.
+- **`--no-topics`:** reads `clues_java` only, gives every clue the topic `All topics`, and sets `temporary = true` in `meta`. Nothing is sent to Claude.
+- **`--from-date`** defaults to `2013-09-09` (Season 30+). **`--dsn`** overrides the `DB_*` variables.
+- It sets SQLite's `user_version` to the pack format (1). Room reads that as the database version and rejects a pack that doesn't match.
+- The summary prints the file size, row count, rounds, clues per topic, and how long picking 20 random clues takes.
 
-**Decision: ship Season 30+** (`--from-date 2013-09-09`), matching the web app's default. Estimated at about 40–45 MB for ~170k clues (all ~529k would be about 130 MB); confirm the real size after the first export. Bundling more seasons stays possible as a build option.
+**Temporary pack (built 2026-12-24, on the laptop):** 4,615 clues from Season 41 (aired Sept 9 to Dec 23, 2024), 1.3 MB, random selection under 1 ms. It came from an early scrape on the laptop, so its clue IDs don't match the desktop's database. That's why Tracking stays hidden until the real pack is in.
+
+**Real pack (at home, on the desktop):** run with the default mode. **Decision: ship Season 30+**, matching the web app's default. Estimated at about 40–45 MB for ~170k clues (all ~529k would be about 130 MB); the summary will give the real size.
 
 ---
 
@@ -126,11 +131,19 @@ The app goes in a new repo in this folder: `clue-study-android/`.
 
 ### 4b. Local data model
 ```kotlin
-// Read-only, from the asset pack
-@Entity(tableName = "clues") data class ClueEntity(
+// Read-only, from the asset pack. Room checks the bundled tables against these
+// definitions exactly: snake_case column names and the index must match the export.
+@Entity(tableName = "clues",
+        indices = [Index(name = "idx_clues_topic_date", value = ["canonical_topic", "game_date"])])
+data class ClueEntity(
   @PrimaryKey val id: String, val question: String, val answer: String,
-  val category: String, val canonicalTopic: String,
-  val clueValue: String?, val round: String?, val gameDate: String?)
+  val category: String,
+  @ColumnInfo(name = "canonical_topic") val canonicalTopic: String,
+  @ColumnInfo(name = "clue_value") val clueValue: String?,
+  val round: String?,
+  @ColumnInfo(name = "game_date") val gameDate: String?)
+
+@Entity(tableName = "meta") data class MetaEntity(@PrimaryKey val key: String, val value: String)
 
 // Written by the app
 @Entity(tableName = "results") data class ResultEntity(
@@ -141,6 +154,8 @@ The app goes in a new repo in this folder: `clue-study-android/`.
 ```
 Keep `results` in a **separate database file** from the clue pack. Then replacing the pack on an update can never wipe results that haven't synced yet.
 
+When `meta.temporary` is `true`, the app hides the Practice / Tracking toggle and stays in Practice, so no results are recorded against clue IDs that won't match the desktop.
+
 The `results` table has `clientUuid` and `synced` from v0, even though v0 never syncs, so v1 needs no database migration on the phone.
 
 **v0 caution:** until sync exists, results live only on the phone. Installing a new build over the old one (as Android Studio does) keeps them; **uninstalling the app deletes them**.
@@ -150,7 +165,7 @@ The `results` table has `clientUuid` and `synced` from v0, even though v0 never 
 ### 4c. Screens
 1. **Topic picker:** list of topics (`SELECT DISTINCT canonical_topic`) plus All Topics, a season filter (the same `SEASON_OPTIONS` as the web), and a Start button. In v1, also show the number of unsynced results and when the last sync happened.
 2. **Study mode** (matches the web `StudyMode.tsx`):
-   - Countdown of 15 seconds (about 10 seconds for the host to read the clue plus 5 to respond), or 30 for Final Jeopardy. Running out of time records a miss and reveals the answer.
+   - Countdown of 15 seconds (about 10 seconds for the host to read the clue plus 5 to respond), or 40 for Final Jeopardy (about 10 seconds to read the clue plus the show's 30). Final Jeopardy is the round `FJ`. Running out of time records a miss and reveals the answer.
    - Tap the card to reveal; then Miss / Got it buttons, or **swipe left / right**.
    - Pause / Resume, and a Practice / Tracking toggle (only Tracking writes results).
    - Session score (passes out of total, with the percentage coloured like the web).
@@ -168,9 +183,9 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 ### 4e. Sync (v1, home Wi-Fi)
 - `SyncWorker` reads up to 500 rows with `synced = false`, sends them to `POST /api/stats/batch`, and marks the returned `clientUuid`s as synced.
 - It runs when the app opens, after each study session ends, from **Sync now**, and as a periodic job (every 6 hours, Wi-Fi required).
-- Before sending, it calls `GET /api/health`. If the laptop isn't reachable (away from home, laptop asleep, ClueApi not running), it quietly tries again later. Nothing is lost, because the results stay on the phone.
+- Before sending, it calls `GET /api/health`. If the desktop isn't reachable (away from home, desktop asleep, ClueApi not running), it quietly tries again later. Nothing is lost, because the results stay on the phone.
 - Home network setup:
-  - Reserve the laptop's IP address in the router (DHCP reservation), so the address saved in the app keeps working.
+  - Reserve the desktop's IP address in the router (DHCP reservation), so the address saved in the app keeps working.
   - Allow incoming connections to Java when macOS asks (System Settings → Network → Firewall, if the firewall is on).
   - Android blocks plain HTTP by default, so add a `network_security_config` that allows cleartext traffic to that one address.
 - Tailscale (to sync from anywhere) can be added later by changing the address in Settings; no code changes needed.
@@ -182,16 +197,17 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 ### v0: play offline, no sync
 | Phase | Work | Done when |
 |-------|------|-----------|
-| **1. Clue pack** | `export_clue_pack.py`; check size and how fast random selection is | `clues.db` opens in the sqlite3 CLI with the expected row count |
-| **2. App skeleton** | Gradle project, Room with `createFromAsset`, topic picker | App lists topics in airplane mode |
-| **3. Study mode** | ViewModel timer and grading, flashcard UI, swipe, pause, Practice / Tracking, results saved locally, keep screen on | A full session works in airplane mode on your phone, with results in the local database |
+| **1. Temporary clue pack** ✅ | `export_clue_pack.py`; temporary pack from the laptop's 4,615 Season 41 clues, no topics | `clues.db` opens in sqlite3 with the expected row count ✅ |
+| **2. App skeleton** | Gradle project, Room with `createFromAsset`, topic picker (All Topics only for now) | App lists topics in airplane mode |
+| **3. Study mode** | ViewModel timer and grading, flashcard UI, swipe, pause, Practice only while the pack is temporary, keep screen on | A full practice session works in airplane mode on your phone |
+| **4. Real clue pack** (at home) | Run the export on the desktop, replace the temporary pack, check the unmapped count | Topics appear; Tracking appears and saves results to the local database |
 
-### v1: sync over home Wi-Fi
+### v1: sync to the desktop over home Wi-Fi
 | Phase | Work | Done when |
 |-------|------|-----------|
-| **4. Backend prep** | Migration 6, `ClueDto.id`, `POST /api/stats/batch`, `/api/health`, H2 tests; web app sends `clueId` | Web app records per-clue results; batch endpoint passes its tests |
-| **5. Sync** | Settings screen, Retrofit client, SyncWorker, unsynced count, home network setup | All results recorded since v0 show up in Postgres and the web Knowledge Map |
-| **6. Polish** | Haptics, dark theme matching the web's gold-on-blue, app icon, signed release APK | Installed on your phone and used on a real flight |
+| **5. Backend prep** | Migration 6, `ClueDto.id`, `POST /api/stats/batch`, `/api/health`, H2 tests; web app sends `clueId` | Web app records per-clue results; batch endpoint passes its tests |
+| **6. Sync** | Settings screen, Retrofit client, SyncWorker, unsynced count, home network setup | All tracked results show up in Postgres and the web Knowledge Map |
+| **7. Polish** | Haptics, dark theme matching the web's gold-on-blue, app icon, signed release APK | Installed on your phone and used on a real flight |
 
 ---
 
@@ -207,8 +223,9 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 
 ### Decided
 - **Clue pack:** Season 30+.
-- **Timer:** keep 15 seconds per clue (30 for Final Jeopardy). It stands in for the host reading the clue (about 10 seconds) plus about 5 seconds to respond. The 3-second figure in `PLAN.md` was the original idea, not the target.
-- **Reaching the laptop:** home Wi-Fi only. Tailscale can be added later by changing the address in Settings.
+- **Timer:** keep 15 seconds per clue. It stands in for the host reading the clue (about 10 seconds) plus about 5 seconds to respond. **Final Jeopardy: 40 seconds**, the same reading time plus the show's 30-second think music. The 3-second figure in `PLAN.md` was the original idea, not the target.
+- **Where results sync to:** the desktop Mac at home, which holds the real database and is usually on. Home Wi-Fi only; Tailscale can be added later by changing the address in Settings.
+- **Temporary clue pack:** build and test the app on the laptop's 4,615 Season 41 clues, with no topics and no tracking. It's thrown away once the real pack is in.
 - **v0 first:** build the app with no sync at all, then add sync in v1.
 
 ### Open

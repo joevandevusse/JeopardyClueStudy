@@ -94,5 +94,6 @@ The UI calls `http://localhost:7070` by default; set `VITE_API_URL` to change th
 
 - **Results are saved by topic only.** `user_stats` stores no clue ID and no original Jeopardy category, so you can't see which clues or categories you miss, or avoid repeating clues you already know.
 - **Older dollar values drag down the average.** The average value on the map mixes clues from before and after values doubled in November 2001, so topics with lots of old clues look less valuable.
+- **Final Jeopardy gets 15 seconds on the web, not 30.** `StudyMode.tsx` gives the longer time only when `round === 'Final Jeopardy!'`, but rounds are stored as `J`, `DJ` and `FJ`. (Unless the desktop's data was relabelled after loading.)
 - **Failed saves go unnoticed.** `recordStat` in the UI doesn't check whether the save worked.
 - **`clue-study/README.md` is still the default Vite template text.**

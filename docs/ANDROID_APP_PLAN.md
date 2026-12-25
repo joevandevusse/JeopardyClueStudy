@@ -210,7 +210,7 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 |-------|------|-----------|
 | **5. Backend prep** | Migration 6, `ClueDto.id`, `POST /api/stats/batch`, `/api/health`, H2 tests; web app sends `clueId` | Web app records per-clue results; batch endpoint passes its tests |
 | **6. Sync** | Settings screen, Retrofit client, SyncWorker, unsynced count, home network setup | All tracked results show up in Postgres and the web Knowledge Map |
-| **7. Polish** | Haptics, dark theme matching the web's gold-on-blue, app icon, signed release APK | Installed on your phone and used on a real flight |
+| **7. Polish** | ~~Haptics~~ ✅ (vibration on timeout, phase 3), ~~dark theme matching the web's gold-on-blue~~ ✅, ~~app icon~~ ✅ (2026-12-25: gold clue cards with a question mark, adaptive + themed), signed release APK | Installed on your phone and used on a real flight |
 
 ---
 

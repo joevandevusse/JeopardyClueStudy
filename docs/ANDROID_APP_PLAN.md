@@ -202,7 +202,7 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 |-------|------|-----------|
 | **1. Temporary clue pack** ✅ | `export_clue_pack.py`; temporary pack from the laptop's 4,615 Season 41 clues, no topics | `clues.db` opens in sqlite3 with the expected row count ✅ |
 | **2. App skeleton** ✅ | Gradle project, Room with `createFromAsset`, topic picker (All Topics only for now) | App lists topics in airplane mode ✅ (checked on an emulator; the app has no internet permission) |
-| **3. Study mode** | ViewModel timer and grading, flashcard UI, swipe, pause, Practice only while the pack is temporary, keep screen on | A full practice session works in airplane mode on your phone |
+| **3. Study mode** ✅ | ViewModel timer and grading, flashcard UI, swipe, pause, Practice only while the pack is temporary, keep screen on | A full practice session works on your phone ✅ (Pixel 8, 2026-12-25; the app has no internet permission, so it's offline by design) |
 | **4. Real clue pack** (at home) | Run the export on the desktop, replace the temporary pack, check the unmapped count | Topics appear; Tracking appears and saves results to the local database |
 
 ### v1: sync to the desktop over home Wi-Fi

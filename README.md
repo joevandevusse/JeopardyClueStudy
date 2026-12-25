@@ -2,13 +2,14 @@
 
 A personal trivia training app ("Moneyball" trivia engine). It downloads Jeopardy! clues, stores them in PostgreSQL, plays them back as timed flashcards, and records results against study topics so it's clear what to study next.
 
-This folder is its own small git repo, holding this README and the plans in `docs/` that span repos. It contains three separate git repos, which its `.gitignore` excludes:
+This folder is its own small git repo, holding this README and the plans in `docs/` that span repos. It contains four separate git repos, which its `.gitignore` excludes:
 
 | Repo | Stack | Role |
 |------|-------|------|
 | [`ClueStorer/`](https://github.com/joevandevusse/ClueStorer) | Java 21, Python | Loads and scrapes clues into Postgres; maps categories to study topics |
 | [`ClueApi/`](https://github.com/joevandevusse/ClueAPI) | Java 21, Javalin | REST API over the database (port 7070) |
 | [`clue-study/`](https://github.com/joevandevusse/clue-study) | React 19, TypeScript, Vite, D3 | Study UI: flashcards and the knowledge map |
+| [`clue-study-android/`](https://github.com/joevandevusse/clue-study-android) | Kotlin, Jetpack Compose, Room | Offline Android study app (in progress; see `docs/ANDROID_APP_PLAN.md`) |
 
 ```
 jwolle1 TSV / J! Archive ──► ClueStorer ──► PostgreSQL ◄── ClueApi ◄── clue-study (browser)

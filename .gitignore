@@ -1,6 +1,7 @@
 ClueStorer/
 ClueApi/
 clue-study/
+clue-study-android/
 
 .DS_Store
 .idea/

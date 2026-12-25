@@ -127,7 +127,10 @@ CREATE TABLE meta (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL);
 | Dependency injection | Wired by hand to start; add Hilt only if it starts to hurt |
 | Min / target SDK | 26 / latest |
 
-The app goes in a new repo in this folder: `clue-study-android/`.
+The app lives in its own repo in this folder: `clue-study-android/`. Toolchain: Android Gradle Plugin 8.7.3, Gradle 8.10.2, Kotlin 2.1.0 with KSP, Compose BOM 2024.12, Room 2.6.1, compile and target SDK 35. Opening it in Android Studio needs Ladybug (2024.2) or newer; command-line builds need only JDK 17+ and the SDK.
+
+- At build time Gradle copies the clue pack from `../ClueStorer/build/clue-pack/clues.db` into the app's assets (override with `-PcluePack=...`). The pack is never committed.
+- The on-device copy is named after a hash of the pack (`clues-<hash>.db`). Room copies an asset only when the file doesn't exist yet, so this is what makes a new pack replace the old one; older copies are deleted at startup.
 
 ### 4b. Local data model
 ```kotlin
@@ -198,7 +201,7 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 | Phase | Work | Done when |
 |-------|------|-----------|
 | **1. Temporary clue pack** ✅ | `export_clue_pack.py`; temporary pack from the laptop's 4,615 Season 41 clues, no topics | `clues.db` opens in sqlite3 with the expected row count ✅ |
-| **2. App skeleton** | Gradle project, Room with `createFromAsset`, topic picker (All Topics only for now) | App lists topics in airplane mode |
+| **2. App skeleton** ✅ | Gradle project, Room with `createFromAsset`, topic picker (All Topics only for now) | App lists topics in airplane mode ✅ (checked on an emulator; the app has no internet permission) |
 | **3. Study mode** | ViewModel timer and grading, flashcard UI, swipe, pause, Practice only while the pack is temporary, keep screen on | A full practice session works in airplane mode on your phone |
 | **4. Real clue pack** (at home) | Run the export on the desktop, replace the temporary pack, check the unmapped count | Topics appear; Tracking appears and saves results to the local database |
 

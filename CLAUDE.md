@@ -17,7 +17,14 @@ This folder is its own small git repo (README, `docs/`, this file). It contains 
 - Plans that span repos go in `docs/` here; repo-specific notes stay in that repo.
 - `docs/ANDROID_APP_PLAN.md` is the source of truth for the Android work. A browser copy of it may exist as a claude.ai page; when the plan or a phase's status changes, update both.
 
-**Keep these repos out of iCloud-synced folders** (`~/Documents`, `~/Desktop`). iCloud evicts file contents and makes conflict copies (`clues 2.db`), which caused hung builds, Gradle "Operation timed out" errors and broken APKs. The project lives at `~/Development/Trivia/JeopardyClueStudy`.
+**Keep these repos out of iCloud-synced folders** (`~/Documents`, `~/Desktop`). iCloud evicts file contents and makes conflict copies (`clues 2.db`), which caused hung builds, Gradle "Operation timed out" errors and broken APKs.
+
+Where the project lives on each Mac:
+
+| Mac | Path | Notes |
+|-----|------|-------|
+| Laptop | `~/Development/Trivia/JeopardyClueStudy` | `~/Documents` syncs to iCloud here, so keep the project out of it |
+| Desktop (Mac mini) | `~/Documents/Development/Jeopardy/JeopardyClueStudy` | Holds the real `jeopardy` database. iCloud syncing of Documents is off here (checked 2026-12-28); if it's ever turned on, move the project to `~/Development` first |
 
 ## Commands
 
@@ -55,4 +62,4 @@ Android build gotchas: opening the project in Android Studio needs Ladybug (2024
 
 ## Known issues
 
-Tracked in `README.md` under "Known gaps and ideas" (for example, the web app gives Final Jeopardy 15 s and can count a timed-out clue twice).
+Tracked in `README.md` under "Known gaps and ideas" (for example, the web app can count a timed-out clue twice).

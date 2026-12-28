@@ -21,7 +21,7 @@ jwolle1 TSV / J! Archive ──► ClueStorer ──► PostgreSQL ◄── Clu
 
 - [`docs/PLAN.md`](docs/PLAN.md): the four phases of the plan
 - [`docs/PHASE4_KNOWLEDGE_MAP.md`](docs/PHASE4_KNOWLEDGE_MAP.md): the bubble chart design
-- [`docs/ANDROID_APP_PLAN.md`](docs/ANDROID_APP_PLAN.md): plan for an offline Android study app (not started)
+- [`docs/ANDROID_APP_PLAN.md`](docs/ANDROID_APP_PLAN.md): plan for an offline Android study app (in progress: study mode works on the phone; next is the real clue pack)
 
 ## 1. ClueStorer: getting the data in
 
@@ -46,7 +46,7 @@ Tests (`mvn test`) run on an in-memory H2 database, so they don't need Postgres.
 ## 3. clue-study: the study app
 
 - **TopicPicker:** choose a topic (or All Topics) and a starting season (default Season 30+). This screen also opens the Knowledge Map.
-- **StudyMode:** timed flashcards: 15 seconds per clue (about 10 seconds for the host to read it plus 5 to respond), 30 for Final Jeopardy. You can pause, then mark each clue **Miss** or **Got it**; running out of time counts as a miss. Switch between **Practice** and **Tracking**; only Tracking saves results to `user_stats`.
+- **StudyMode:** timed flashcards: 15 seconds per clue (about 10 seconds for the host to read it plus 5 to respond), 40 for Final Jeopardy (the same reading time plus the show's 30). You can pause, then mark each clue **Miss** or **Got it**; running out of time counts as a miss. Switch between **Practice** and **Tracking**; only Tracking saves results to `user_stats`.
 - **BubbleChart (Knowledge Map):** a D3 bubble chart. Average dollar value is across, accuracy is up and down, and bubble size is clue count. Bubble colour shows accuracy: red below 40%, gold below 70%, green otherwise, and grey with a dashed outline means no data yet. Clicking a bubble starts a study session on that topic.
 
 ## Database
@@ -95,7 +95,6 @@ The UI calls `http://localhost:7070` by default; set `VITE_API_URL` to change th
 
 - **Results are saved by topic only.** `user_stats` stores no clue ID and no original Jeopardy category, so you can't see which clues or categories you miss, or avoid repeating clues you already know.
 - **Older dollar values drag down the average.** The average value on the map mixes clues from before and after values doubled in November 2001, so topics with lots of old clues look less valuable.
-- **Final Jeopardy gets 15 seconds on the web, not 30.** `StudyMode.tsx` gives the longer time only when `round === 'Final Jeopardy!'`, but rounds are stored as `J`, `DJ` and `FJ`. (Unless the desktop's data was relabelled after loading.)
 - **A timed-out clue can be counted twice on the web.** When the timer runs out, `StudyMode.tsx` records a miss and reveals the answer, but still shows Miss / Got it, and grading records a second result. The Android app shows only "Next clue" after a timeout.
 - **Failed saves go unnoticed.** `recordStat` in the UI doesn't check whether the save worked.
 - **`clue-study/README.md` is still the default Vite template text.**

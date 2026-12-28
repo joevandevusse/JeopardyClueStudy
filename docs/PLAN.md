@@ -44,7 +44,7 @@
 * **Tasks:**
   * Create a "Study Mode" component in React that queries for specific canonical topics.
   * Implement a strict 3-second countdown timer using React hooks (`useEffect`, `useRef`).
-    * *Update:* the timer is 15 seconds by design (about 10 seconds for the host to read the clue plus 5 to respond), and 30 for Final Jeopardy.
+    * *Update:* the timer is 15 seconds by design (about 10 seconds for the host to read the clue plus 5 to respond), and 40 for Final Jeopardy (the same reading time plus the show's 30).
   * Build the state management to log a pass/fail. If the timer hits zero before the answer is revealed, it registers as a failure.
   * Persist pass/fail results to a `user_stats` table in PostgreSQL, tracking accuracy percentage per canonical topic.
 

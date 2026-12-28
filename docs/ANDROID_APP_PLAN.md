@@ -108,9 +108,9 @@ CREATE TABLE meta (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL);
 - It sets SQLite's `user_version` to the pack format (1). Room reads that as the database version and rejects a pack that doesn't match.
 - The summary prints the file size, row count, rounds, clues per topic, and how long picking 20 random clues takes.
 
-**Temporary pack (built 2026-12-24, on the laptop):** 4,615 clues from Season 41 (aired Sept 9 to Dec 23, 2024), 1.3 MB, random selection under 1 ms. It came from an early scrape on the laptop, so its clue IDs don't match the desktop's database. That's why Tracking stays hidden until the real pack is in.
+**Temporary pack (built 2026-12-24, on the laptop):** 4,615 clues from Season 41 (aired Sept 9 to Dec 23, 2024), 1.3 MB, random selection under 1 ms. It came from an early scrape on the laptop, so its clue IDs don't match the desktop's database. That's why Tracking stayed hidden until the real pack was in. The real pack has now replaced it.
 
-**Real pack (at home, on the desktop):** run with the default mode. **Decision: ship Season 30+**, matching the web app's default. Estimated at about 40–45 MB for ~170k clues (all ~529k would be about 130 MB); the summary will give the real size.
+**Real pack (built 2026-12-28, on the desktop):** default mode, Season 30+ (matching the web app's default): 173,496 clues aired Sept 16, 2013 to July 24, 2026, in 43 topics, none left out for lack of a topic; 51.4 MB. Its contents match the database exactly. Picking 20 random clues takes about 68 ms across all topics and 6 ms within the biggest topic, on the desktop.
 
 ---
 
@@ -163,7 +163,7 @@ The `results` table has `clientUuid` and `synced` from v0, even though v0 never 
 
 **v0 caution:** until sync exists, results live only on the phone. Installing a new build over the old one (as Android Studio does) keeps them; **uninstalling the app deletes them**.
 
-**Random clue selection:** `ORDER BY RANDOM() LIMIT 20` over about 170k rows in SQLite is probably fine (tens of milliseconds), but measure it. If it's slow, choose random `rowid`s within the filtered range instead.
+**Random clue selection:** `ORDER BY RANDOM() LIMIT 20` over 173,496 rows takes about 68 ms on the desktop (a phone is slower). If it ever feels slow on the phone, choose random `rowid`s within the filtered range instead.
 
 ### 4c. Screens
 1. **Topic picker:** list of topics (`SELECT DISTINCT canonical_topic`) plus All Topics, a season filter (the same `SEASON_OPTIONS` as the web), and a Start button. In v1, also show the number of unsynced results and when the last sync happened.
@@ -203,7 +203,7 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 | **1. Temporary clue pack** ✅ | `export_clue_pack.py`; temporary pack from the laptop's 4,615 Season 41 clues, no topics | `clues.db` opens in sqlite3 with the expected row count ✅ |
 | **2. App skeleton** ✅ | Gradle project, Room with `createFromAsset`, topic picker (All Topics only for now) | App lists topics in airplane mode ✅ (checked on an emulator; the app has no internet permission) |
 | **3. Study mode** ✅ | ViewModel timer and grading, flashcard UI, swipe, pause, Practice only while the pack is temporary, keep screen on | A full practice session works on your phone ✅ (Pixel 8, 2026-12-25; the app has no internet permission, so it's offline by design) |
-| **4. Real clue pack** (at home) | Run the export on the desktop, replace the temporary pack, check the unmapped count | Topics appear; Tracking appears and saves results to the local database |
+| **4. Real clue pack** ✅ | Run the export on the desktop, replace the temporary pack, check the unmapped count (0) | Topics appear; Tracking appears and saves results to the local database ✅ (confirmed working on the phone, 2026-12-28, after fixing the card, which showed the response before the clue) |
 
 ### v1: sync to the desktop over home Wi-Fi
 | Phase | Work | Done when |
@@ -228,7 +228,7 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 - **Clue pack:** Season 30+.
 - **Timer:** keep 15 seconds per clue. It stands in for the host reading the clue (about 10 seconds) plus about 5 seconds to respond. **Final Jeopardy: 40 seconds**, the same reading time plus the show's 30-second think music. The 3-second figure in `PLAN.md` was the original idea, not the target.
 - **Where results sync to:** the desktop Mac at home, which holds the real database and is usually on. Home Wi-Fi only; Tailscale can be added later by changing the address in Settings.
-- **Temporary clue pack:** build and test the app on the laptop's 4,615 Season 41 clues, with no topics and no tracking. It's thrown away once the real pack is in.
+- **Temporary clue pack:** build and test the app on the laptop's 4,615 Season 41 clues, with no topics and no tracking. Replaced by the real pack on 2026-12-28.
 - **v0 first:** build the app with no sync at all, then add sync in v1.
 
 ### Open

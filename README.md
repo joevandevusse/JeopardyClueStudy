@@ -100,4 +100,3 @@ The UI calls `http://localhost:7070` by default; set `VITE_API_URL` to change th
 - **Older dollar values drag down the average.** The average value on the map mixes clues from before and after values doubled in November 2001, so topics with lots of old clues look less valuable.
 - **A timed-out clue can be counted twice on the web.** When the timer runs out, `StudyMode.tsx` records a miss and reveals the answer, but still shows Miss / Got it, and grading records a second result. The Android app shows only "Next clue" after a timeout.
 - **Failed saves go unnoticed.** `recordStat` in the UI doesn't check whether the save worked.
-- **`clue-study/README.md` is still the default Vite template text.**

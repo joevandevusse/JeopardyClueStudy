@@ -25,9 +25,9 @@ jwolle1 TSV / J! Archive ──► ClueStorer ──► PostgreSQL ◄── Clu
 
 ## 1. ClueStorer: getting the data in
 
-- **`TsvLoader`** loads the [jwolle1/jeopardy_clue_dataset v41](https://github.com/jwolle1/jeopardy_clue_dataset/releases/tag/v41) (seasons 1–41, about 529k clues) into `clues_java`. Running it twice won't create duplicates, and it supports `--dry-run`.
-- **`ClueStorage`** scrapes newer seasons from J! Archive with Jsoup (for example `ClueStorage 42`).
-- **`pipeline/normalize_categories.py`** uses Claude Haiku to sort the ~56k Jeopardy category names into a short list of study topics, stored in `category_mappings` (`jeopardy_category → canonical_topic`). It started at 74 topics; `consolidate_topics.py` brought it to about 46.
+- **`TsvLoader`** loads the [jwolle1/jeopardy_clue_dataset v42](https://github.com/jwolle1/jeopardy_clue_dataset/releases/tag/v42) (seasons 1–42, about 544k clues, up to July 24, 2026) into `clues_java`. Running it twice won't create duplicates, and it supports `--dry-run`.
+- **`ClueStorage`** scrapes a season from J! Archive with Jsoup (for example `ClueStorage 43`). Scraped clues get random IDs, so they would be duplicated when a later dataset includes them; waiting for the next dataset is simpler.
+- **`pipeline/classify_topics.py`** uses Claude Haiku to sort the ~58k Jeopardy categories into the 43 study topics in `pipeline/topics.json`, looking at sample clues as well as the name. **`pipeline/apply_topics.py`** saves the reviewed result in `category_mappings` (`jeopardy_category → canonical_topic`). In December 2026 they replaced `normalize_categories.py` and `consolidate_topics.py`, whose topics were often wrong; don't run those two.
 - `pipeline/cluster_clues.py` is an earlier TF-IDF + K-Means experiment (table `cluster_assignments`). It was kept for reference but isn't used by the app.
 
 ClueStorer also holds `db/migrations.sql` (the database schema used by all three repos) and `docs/IMPROVEMENTS.md` (its own cleanup backlog, all done).
@@ -68,21 +68,23 @@ All Java and Python pieces read the same environment variables:
 export DB_URL=jdbc:postgresql://localhost:5432/jeopardy
 export DB_USER=jeopardy_user
 export DB_PASSWORD=yourpassword
-export ANTHROPIC_API_KEY=...   # only for the pipeline scripts
 ```
 
-**Load data** (one time):
+The topic scripts are the exception: they use `--dsn` (default `dbname=jeopardy`), and `classify_topics.py` needs a Claude sign-in. Setup is in `ClueStorer/README.md`.
+
+**Load data** (once, and again for each new dataset; back up the database first):
 ```bash
-cd ClueStorer && mvn package
-java -cp target/ClueStorer-1.0-SNAPSHOT.jar org.storer.loader.TsvLoader \
-  jeopardy_dataset_seasons_1-41/combined_season1-41.tsv
-java -cp target/ClueStorer-1.0-SNAPSHOT.jar org.storer.ClueStorage 42   # optional: newer seasons
-python pipeline/normalize_categories.py                                  # builds category_mappings
+cd ClueStorer
+mvn compile exec:java -Dexec.mainClass=org.storer.loader.TsvLoader \
+  -Dexec.args="jeopardy_dataset_seasons_1-42/combined_season1-42.tsv"
+psql -d jeopardy -f db/clean_quotes.sql                                   # always after loading, never before
+.venv/bin/python pipeline/classify_topics.py --new                        # topics for new categories
+.venv/bin/python pipeline/apply_topics.py build/topics/new.jsonl --apply  # after checking build/topics/new.csv
 ```
 
 **Start the API:**
 ```bash
-cd ClueApi && mvn package && java -jar target/ClueApi-1.0-SNAPSHOT.jar   # http://localhost:7070
+cd ClueApi && mvn compile exec:java -Dexec.mainClass=org.clueapi.ClueApi   # http://localhost:7070
 ```
 
 **Start the UI:**
@@ -94,6 +96,7 @@ The UI calls `http://localhost:7070` by default; set `VITE_API_URL` to change th
 ## Known gaps and ideas
 
 - **Results are saved by topic only.** `user_stats` stores no clue ID and no original Jeopardy category, so you can't see which clues or categories you miss, or avoid repeating clues you already know.
+- **Old results have old topics.** The 445 results saved before the December 2026 topic re-sort can't be re-sorted, because they don't say which clue they were for. Many were under the wrong topic, especially Law & Criminal Justice.
 - **Older dollar values drag down the average.** The average value on the map mixes clues from before and after values doubled in November 2001, so topics with lots of old clues look less valuable.
 - **A timed-out clue can be counted twice on the web.** When the timer runs out, `StudyMode.tsx` records a miss and reveals the answer, but still shows Miss / Got it, and grading records a second result. The Android app shows only "Next clue" after a timeout.
 - **Failed saves go unnoticed.** `recordStat` in the UI doesn't check whether the save worked.

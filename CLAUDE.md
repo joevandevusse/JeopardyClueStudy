@@ -35,6 +35,10 @@ Environment for ClueStorer, ClueApi and the pipeline: `DB_URL`, `DB_USER`, `DB_P
 mvn test
 mvn package
 
+# After a dataset load: clean quotes, then sort new categories (details in ClueStorer/README.md)
+psql -d jeopardy -f ClueStorer/db/clean_quotes.sql
+ClueStorer/.venv/bin/python ClueStorer/pipeline/classify_topics.py --new   # review file only; apply_topics.py saves
+
 # Clue pack for the Android app (writes ClueStorer/build/clue-pack/clues.db, git-ignored)
 python ClueStorer/pipeline/export_clue_pack.py                   # real pack: Season 30+, with topics
 python ClueStorer/pipeline/export_clue_pack.py --no-topics --dsn "dbname=<db>"   # temporary pack
@@ -59,6 +63,10 @@ Android build gotchas: opening the project in Android Studio needs Ladybug (2024
 - **Results** on the phone live in `results.db`, separate from the clue pack, shaped for the planned `POST /api/stats/batch` sync (`client_uuid` makes retries safe). Its Room schema is exported to `clue-study-android/app/schemas/`; any change needs a migration, because uninstalling is the only other way to reset it and that deletes unsynced results.
 - **Offline first:** the Android app has no internet permission until sync (v1) is built. Gameplay must never depend on the network.
 - **Clue IDs** come from `clues_java.id`: TSV-loaded rows use `UUID.nameUUIDFromBytes(round|category|question|date)`, scraped rows a random UUID. Both are stable once stored.
+
+- **Topics** are the 43 names in `ClueStorer/pipeline/topics.json`. Change them only through `apply_topics.py` (`--rename` moves past results). Don't run `normalize_categories.py` or `consolidate_topics.py`; they use old topic lists.
+- **In `clues_java`, `answer` is the clue read out and `question` is the response**, as on the show.
+- **Load first, clean quotes after:** TSV clue IDs are hashes of the raw text, so `clean_quotes.sql` runs after `TsvLoader`, never before.
 
 ## Known issues
 

@@ -36,7 +36,8 @@
     * **Pass 2** — Batch-classify all 56,328 categories (30 per API call) against the fixed taxonomy using a positional array format to avoid JSON key escaping issues. Retry logic on failures.
     * Results stored in `category_mappings` table (`jeopardy_category → canonical_topic`), separate from `clues_java` to keep raw and derived data isolated.
   * Final result: 56,328 categories mapped, 0 batch failures, consistent taxonomy across the full dataset.
-  * Cluster assignments are joined at query time: `SELECT ... FROM clues_java JOIN category_mappings ON category`.
+  * **Re-sort (December 2026):** the topics above were often wrong (for example, Potpourri under Law). `classify_topics.py` re-sorted all 58,088 categories (seasons 1–42) using sample clues as well as names, into the 43 topics in `topics.json`; `apply_topics.py` saves them. The scripts above are no longer used.
+  * Topics are joined at query time: `SELECT ... FROM clues_java JOIN category_mappings ON category`.
 
 ### **Phase 3: The Game Interface (The Web App)**
 

@@ -90,8 +90,8 @@ Clue IDs are already stable. `TsvLoader` makes them with `UUID.nameUUIDFromBytes
 ```sql
 CREATE TABLE clues (
   id              TEXT NOT NULL PRIMARY KEY,
-  question        TEXT NOT NULL,
-  answer          TEXT NOT NULL,
+  question        TEXT NOT NULL, -- the response (hidden until the reveal)
+  answer          TEXT NOT NULL, -- the clue that's read out (shown first)
   category        TEXT NOT NULL,
   canonical_topic TEXT NOT NULL,
   clue_value      TEXT,

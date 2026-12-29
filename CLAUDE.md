@@ -61,7 +61,8 @@ Android build gotchas: opening the project in Android Studio needs Ladybug (2024
 - **Clue pack ↔ Room:** the tables written by `export_clue_pack.py` must match the Android entities in `clue-study-android/app/src/main/java/org/cluestudy/data/Entities.kt` exactly (names, types, NOT NULL, index). `PACK_FORMAT` in the script equals the Room database version. Change both sides together.
 - **Temporary packs** (`--no-topics`, `meta.temporary = true`) have clue IDs that may not match the real database, so the app hides Tracking for them. Only the real pack, built from the database that ClueApi serves, may record results.
 - **Results** on the phone live in `results.db`, separate from the clue pack, shaped for the `POST /api/stats/batch` sync (`client_uuid` makes retries safe). Its Room schema is exported to `clue-study-android/app/schemas/`; any change needs a migration, because uninstalling is the only other way to reset it and that deletes unsynced results.
-- **Offline first:** the Android app has no internet permission until sync (v1) is built. Gameplay must never depend on the network.
+- **Offline first:** gameplay must never depend on the network; the Android app uses it only to sync results.
+- **Android signing:** both Macs must share the same `~/.android/debug.keystore`, or the phone refuses the update. Never uninstall the app to get around it: that deletes unsynced results.
 - **Clue IDs** come from `clues_java.id`: TSV-loaded rows use `UUID.nameUUIDFromBytes(round|category|question|date)`, scraped rows a random UUID. Both are stable once stored.
 
 - **Topics** are the 43 names in `ClueStorer/pipeline/topics.json`. Change them only through `apply_topics.py` (`--rename` moves past results). Don't run `normalize_categories.py` or `consolidate_topics.py`; they use old topic lists.

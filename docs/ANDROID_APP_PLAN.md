@@ -122,8 +122,8 @@ CREATE TABLE meta (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL);
 |------|--------|
 | Language / UI | Kotlin, Jetpack Compose, Material 3 |
 | Architecture | One activity; each screen has a `ViewModel` that exposes `StateFlow`; Navigation Compose |
-| Storage | Room (bundled clue pack + results table); DataStore for settings |
-| Networking (v1) | Retrofit + kotlinx.serialization (or Ktor client); only used for sync |
+| Storage | Room (bundled clue pack + results table); SharedPreferences for the sync address |
+| Networking (v1) | `HttpURLConnection` + kotlinx.serialization (two calls don't need Retrofit); only used for sync |
 | Background sync (v1) | WorkManager (`CoroutineWorker`, requires an unmetered (Wi-Fi) network, exponential backoff) |
 | Dependency injection | Wired by hand to start; add Hilt only if it starts to hurt |
 | Min / target SDK | 26 / latest |
@@ -162,7 +162,7 @@ When `meta.temporary` is `true`, the app hides the Practice / Tracking toggle an
 
 The `results` table has `clientUuid` and `synced` from v0, even though v0 never syncs, so v1 needs no database migration on the phone.
 
-**v0 caution:** until sync exists, results live only on the phone. Installing a new build over the old one (as Android Studio does) keeps them; **uninstalling the app deletes them**.
+**Caution:** unsynced results live only on the phone. Installing a new build over the old one (as Android Studio does) keeps them; **uninstalling the app deletes them**.
 
 **Random clue selection:** `ORDER BY RANDOM() LIMIT 20` over 173,496 rows takes about 68 ms on the desktop (a phone is slower). If it ever feels slow on the phone, choose random `rowid`s within the filtered range instead.
 
@@ -189,9 +189,10 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 - It runs when the app opens, after each study session ends, from **Sync now**, and as a periodic job (every 6 hours, Wi-Fi required).
 - Before sending, it calls `GET /api/health`. If the desktop isn't reachable (away from home, desktop asleep, ClueApi not running), it quietly tries again later. Nothing is lost, because the results stay on the phone.
 - Home network setup:
-  - Reserve the desktop's IP address in the router (DHCP reservation), so the address saved in the app keeps working.
+  - Use the Mac's `.local` name if the phone can find it; otherwise reserve the desktop's IP address in the router (DHCP reservation), so the address saved in the app keeps working.
+  - `ClueApi/scripts/install-service.sh` starts ClueApi at login.
   - Allow incoming connections to Java when macOS asks (System Settings → Network → Firewall, if the firewall is on).
-  - Android blocks plain HTTP by default, so add a `network_security_config` that allows cleartext traffic to that one address.
+  - Android blocks plain HTTP by default, and a `network_security_config` can't name an address typed in later. So the app allows plain HTTP but accepts only private-network addresses.
 - Tailscale (to sync from anywhere) can be added later by changing the address in Settings; no code changes needed.
 
 ---
@@ -210,7 +211,7 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 | Phase | Work | Done when |
 |-------|------|-----------|
 | **5. Backend prep** ✅ | Migration 6, `ClueDto.id`, `POST /api/stats/batch`, `/api/health`, H2 tests; web app sends `clueId` | Web app records per-clue results; batch endpoint passes its tests ✅ (2026-12-28) |
-| **6. Sync** | Settings screen, Retrofit client, SyncWorker, unsynced count, home network setup | All tracked results show up in Postgres and the web Knowledge Map |
+| **6. Sync** ✅ | Settings screen, sync client, SyncWorker, unsynced count, home network setup. | All tracked results show up in Postgres and the web Knowledge Map ✅ (Pixel 8, 2026-12-29: each tracked result arrived once) |
 | **7. Polish** | ~~Haptics~~ ✅ (vibration on timeout, phase 3), ~~dark theme matching the web's gold-on-blue~~ ✅, ~~app icon~~ ✅ (2026-12-25: gold clue cards with a question mark, adaptive + themed), signed release APK | Installed on your phone and used on a real flight |
 
 ---

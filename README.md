@@ -21,7 +21,7 @@ jwolle1 TSV / J! Archive ──► ClueStorer ──► PostgreSQL ◄── Clu
 
 - [`docs/PLAN.md`](docs/PLAN.md): the four phases of the plan
 - [`docs/PHASE4_KNOWLEDGE_MAP.md`](docs/PHASE4_KNOWLEDGE_MAP.md): the bubble chart design
-- [`docs/ANDROID_APP_PLAN.md`](docs/ANDROID_APP_PLAN.md): plan for an offline Android study app (in progress: offline study with the real clues and topics works on the phone; ClueApi is ready for sync; next is the phone's side of it)
+- [`docs/ANDROID_APP_PLAN.md`](docs/ANDROID_APP_PLAN.md): plan for an offline Android study app (phases 1–6 done: offline study works on the phone, and results sync to ClueApi at home; left: a signed release build)
 
 ## 1. ClueStorer: getting the data in
 

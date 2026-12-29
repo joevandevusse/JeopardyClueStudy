@@ -60,7 +60,7 @@ Android build gotchas: opening the project in Android Studio needs Ladybug (2024
 - **Timer:** 15 s per clue (≈10 s for the host to read + 5 s to respond); Final Jeopardy 40 s (reading + the show's 30 s). A timeout counts as exactly one miss.
 - **Clue pack ↔ Room:** the tables written by `export_clue_pack.py` must match the Android entities in `clue-study-android/app/src/main/java/org/cluestudy/data/Entities.kt` exactly (names, types, NOT NULL, index). `PACK_FORMAT` in the script equals the Room database version. Change both sides together.
 - **Temporary packs** (`--no-topics`, `meta.temporary = true`) have clue IDs that may not match the real database, so the app hides Tracking for them. Only the real pack, built from the database that ClueApi serves, may record results.
-- **Results** on the phone live in `results.db`, separate from the clue pack, shaped for the planned `POST /api/stats/batch` sync (`client_uuid` makes retries safe). Its Room schema is exported to `clue-study-android/app/schemas/`; any change needs a migration, because uninstalling is the only other way to reset it and that deletes unsynced results.
+- **Results** on the phone live in `results.db`, separate from the clue pack, shaped for the `POST /api/stats/batch` sync (`client_uuid` makes retries safe). Its Room schema is exported to `clue-study-android/app/schemas/`; any change needs a migration, because uninstalling is the only other way to reset it and that deletes unsynced results.
 - **Offline first:** the Android app has no internet permission until sync (v1) is built. Gameplay must never depend on the network.
 - **Clue IDs** come from `clues_java.id`: TSV-loaded rows use `UUID.nameUUIDFromBytes(round|category|question|date)`, scraped rows a random UUID. Both are stable once stored.
 
@@ -70,4 +70,4 @@ Android build gotchas: opening the project in Android Studio needs Ladybug (2024
 
 ## Known issues
 
-Tracked in `README.md` under "Known gaps and ideas" (for example, the web app can count a timed-out clue twice).
+Tracked in `README.md` under "Known gaps and ideas".

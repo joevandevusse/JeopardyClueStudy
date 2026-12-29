@@ -21,7 +21,7 @@ jwolle1 TSV / J! Archive ──► ClueStorer ──► PostgreSQL ◄── Clu
 
 - [`docs/PLAN.md`](docs/PLAN.md): the four phases of the plan
 - [`docs/PHASE4_KNOWLEDGE_MAP.md`](docs/PHASE4_KNOWLEDGE_MAP.md): the bubble chart design
-- [`docs/ANDROID_APP_PLAN.md`](docs/ANDROID_APP_PLAN.md): plan for an offline Android study app (in progress: offline study with the real clues and topics works on the phone; next is preparing ClueApi for sync)
+- [`docs/ANDROID_APP_PLAN.md`](docs/ANDROID_APP_PLAN.md): plan for an offline Android study app (in progress: offline study with the real clues and topics works on the phone; ClueApi is ready for sync; next is the phone's side of it)
 
 ## 1. ClueStorer: getting the data in
 
@@ -38,7 +38,9 @@ ClueStorer also holds `db/migrations.sql` (the database schema used by all three
 |--------|------|-------------|
 | GET | `/api/topics` | All study topics, sorted alphabetically |
 | GET | `/api/clues?topic=&fromDate=` | 20 random clues; both filters are optional (no topic means all topics) |
-| POST | `/api/stats` | Save a pass or fail: `{ "canonicalTopic": "...", "passed": true }` |
+| GET | `/api/health` | 200 when the API and database are up; the phone checks it before syncing |
+| POST | `/api/stats` | Save a pass or fail: `{ "canonicalTopic": "...", "passed": true }`, plus optional clue details (`clueId`, `jeopardyCategory`, `responseMs`, …) |
+| POST | `/api/stats/batch` | Save up to 500 results from the phone; sending the same ones again is safe |
 | GET | `/api/stats/bubble` | Per topic: clue count, average dollar value, attempt count and accuracy |
 
 Tests (`mvn test`) run on an in-memory H2 database, so they don't need Postgres.
@@ -57,7 +59,7 @@ Local PostgreSQL. To create the tables, run `ClueStorer/db/migrations.sql`, then
 |-------|----------|
 | `clues_java` | Raw clues (category, round, value, question, answer, game date, …) |
 | `category_mappings` | Jeopardy category → study topic |
-| `user_stats` | One row per graded clue: `canonical_topic`, `passed`, `recorded_at` |
+| `user_stats` | One row per graded clue: `canonical_topic`, `passed`, `recorded_at` and, since December 28, 2026, `clue_id`, `jeopardy_category`, `response_ms`, `source` and `client_uuid` |
 | `cluster_assignments` | Output of the K-Means experiment (unused) |
 
 ## Running locally
@@ -95,8 +97,7 @@ The UI calls `http://localhost:7070` by default; set `VITE_API_URL` to change th
 
 ## Known gaps and ideas
 
-- **Results are saved by topic only.** `user_stats` stores no clue ID and no original Jeopardy category, so you can't see which clues or categories you miss, or avoid repeating clues you already know.
+- **Per-clue results aren't used yet.** Results now record the clue, category and response time, but nothing shows which clues you miss or avoids repeating ones you know.
 - **Old results have old topics.** The 445 results saved before the December 2026 topic re-sort can't be re-sorted, because they don't say which clue they were for. Many were under the wrong topic, especially Law & Criminal Justice.
 - **Older dollar values drag down the average.** The average value on the map mixes clues from before and after values doubled in November 2001, so topics with lots of old clues look less valuable.
-- **A timed-out clue can be counted twice on the web.** When the timer runs out, `StudyMode.tsx` records a miss and reveals the answer, but still shows Miss / Got it, and grading records a second result. The Android app shows only "Next clue" after a timeout.
 - **Failed saves go unnoticed.** `recordStat` in the UI doesn't check whether the save worked.

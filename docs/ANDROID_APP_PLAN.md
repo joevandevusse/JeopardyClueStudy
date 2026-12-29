@@ -59,12 +59,12 @@ Rejected alternative: **calling ClueApi live** (what the web app does). It's sim
 The clue pack export (3c) is needed for v0. The ClueApi changes (3a, 3b) are only needed for v1 sync, but they also let the web app record results per clue, so they can land any time.
 
 ### 3a. Record results per clue, not just per topic
-Today `user_stats` only has `canonical_topic`, `passed` and `recorded_at`. Add the following columns, as a new migration in `db/migrations.sql`:
+Done 2026-12-28. `user_stats` had only `canonical_topic`, `passed` and `recorded_at`; migration 6 in `db/migrations.sql` added:
 
 ```sql
 -- Migration 6: per-clue results + idempotent sync
 ALTER TABLE user_stats
-  ADD COLUMN clue_id           VARCHAR REFERENCES clues_java(id),
+  ADD COLUMN clue_id           VARCHAR,
   ADD COLUMN jeopardy_category VARCHAR,
   ADD COLUMN response_ms       INT,          -- time from clue shown to reveal/timeout
   ADD COLUMN source            VARCHAR NOT NULL DEFAULT 'web',  -- 'web' | 'android'
@@ -72,14 +72,15 @@ ALTER TABLE user_stats
 
 CREATE INDEX idx_user_stats_clue ON user_stats (clue_id);
 ```
-The new columns are nullable (or have defaults), so the existing 425+ rows stay valid.
+The new columns are nullable (or have defaults), so the 445 older rows stay valid. `clue_id` has no foreign key on purpose: a dataset update can replace a clue under a new ID, and that must not delete old results or block a sync.
 
 Clue IDs are already stable. `TsvLoader` makes them with `UUID.nameUUIDFromBytes(...)`, so they come out the same on every load. The scraper uses random UUIDs, but those never change once stored. A clue pack built from Postgres can therefore point back to the exact rows.
 
 ### 3b. ClueApi
+Done 2026-12-28:
 - `ClueDto`: add `id`, so the web app can start recording `clue_id` too.
 - `StatEntry`: add optional `clueId`, `jeopardyCategory`, `responseMs`, `clientUuid`, `source`, `recordedAt`.
-- **New `POST /api/stats/batch`**: takes `StatEntry[]` and inserts them with `ON CONFLICT (client_uuid) DO NOTHING`. It returns the list of accepted `clientUuid`s, and the phone marks only those as synced. It should accept `recordedAt` from the client, because results recorded on a plane are synced hours later.
+- **New `POST /api/stats/batch`**: takes `StatEntry[]` and inserts them with `ON CONFLICT DO NOTHING`, up to 500 at a time, all or nothing. If the clue is known, its current topic is saved instead of the one sent, since the phone's pack may be older than the last topic re-sort. Invalid data gets a 400; anything else that fails is worth retrying. It returns the list of accepted `clientUuid`s, and the phone marks only those as synced. It should accept `recordedAt` from the client, because results recorded on a plane are synced hours later.
 - `GET /api/health`: a cheap check the phone can call to see whether the server is reachable.
 - Bind to `0.0.0.0` (Javalin's default) so the phone can reach the desktop over home Wi-Fi.
 - Tests: add H2 tests for the batch endpoint, covering a duplicate `clientUuid`, a mixed batch and a missing optional field.
@@ -208,7 +209,7 @@ Put this in `StudyViewModel`, not in the composables, so it can be unit tested:
 ### v1: sync to the desktop over home Wi-Fi
 | Phase | Work | Done when |
 |-------|------|-----------|
-| **5. Backend prep** | Migration 6, `ClueDto.id`, `POST /api/stats/batch`, `/api/health`, H2 tests; web app sends `clueId` | Web app records per-clue results; batch endpoint passes its tests |
+| **5. Backend prep** ✅ | Migration 6, `ClueDto.id`, `POST /api/stats/batch`, `/api/health`, H2 tests; web app sends `clueId` | Web app records per-clue results; batch endpoint passes its tests ✅ (2026-12-28) |
 | **6. Sync** | Settings screen, Retrofit client, SyncWorker, unsynced count, home network setup | All tracked results show up in Postgres and the web Knowledge Map |
 | **7. Polish** | ~~Haptics~~ ✅ (vibration on timeout, phase 3), ~~dark theme matching the web's gold-on-blue~~ ✅, ~~app icon~~ ✅ (2026-12-25: gold clue cards with a question mark, adaptive + themed), signed release APK | Installed on your phone and used on a real flight |
 
